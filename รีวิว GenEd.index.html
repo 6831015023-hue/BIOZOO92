@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIOZOO92 — รีวิววิชา Gen-ed</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #18202c;
+      --muted: #5c687a;
+      --accent: #1d4ed8;
+      --border: #e2e8f0;
+      --tag-bg: #eef2ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 28px 16px 60px; }
+    .top {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .sub { color: var(--muted); margin: 4px 0 0; font-size: 0.95rem; }
+    .btn {
+      display: inline-block; background: var(--accent); color: #fff;
+      text-decoration: none; padding: 10px 16px; border-radius: 10px; font-weight: 600;
+    }
+    .filters {
+      display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 18px;
+    }
+    input, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; background: #fff; font-size: 0.95rem;
+    }
+    .grid { display: grid; gap: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .card-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      gap: 8px; align-items: baseline; margin-bottom: 8px;
+    }
+    .course-title { font-size: 1.12rem; font-weight: 700; margin: 0; }
+    .code { color: var(--accent); font-weight: 700; margin-right: 6px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tag {
+      background: var(--tag-bg); color: #3730a3;
+      font-size: 0.8rem; padding: 3px 9px; border-radius: 999px;
+    }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px; font-size: 0.9rem; color: var(--muted); margin-bottom: 12px;
+    }
+    .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .box { background: #f8fafc; border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; }
+    .box strong { display: block; margin-bottom: 4px; }
+    .time { font-size: 0.8rem; color: var(--muted); }
+    @media (max-width: 680px) {
+      .filters, .pros-cons { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>BIOZOO92 — รีวิววิชา Gen-ed</h1>
+        <p class="sub">สำหรับน้องๆ ที่ต้องการดูข้อมูลวิชาเรียนจากรุ่นพี่</p>
+      </div>
+      <a class="btn" href="https://forms.gle/Zp8UkYkeoZ6oXKSR7" target="_blank" rel="noopener">+ ส่งรีวิววิชา</a>
+    </div>
+
+    <div class="filters">
+      <input id="searchInput" type="search" placeholder="ค้นหารหัสวิชา หรือชื่อวิชา..." />
+      <select id="categoryFilter">
+        <option value="">ทุกหมวดวิชา</option>
+      </select>
+      <select id="termFilter">
+        <option value="">ทุกภาคการศึกษา</option>
+      </select>
+    </div>
+
+    <div id="status" class="sub">กำลังโหลดข้อมูลรีวิว...</div>
+    <div id="reviews" class="grid"></div>
+  </div>
+
+  <script>
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTZMGnIERzotCC50NL2WxSRd4XZGLthJub3qAQlrfunev12u9anBNzCv8L5C7xmAsZml9jDfixQTul0/pub?gid=462879606&single=true&output=csv";
+    let allReviews = [];
+
+    // ตัวแยก CSV รองรับ "..." และขึ้นบรรทัดใหม่ภายในเซลล์
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], val = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') { val += '"'; i++; continue; }
+        if (ch === '"') { inQuotes = !inQuotes; continue; }
+        if (ch === "," && !inQuotes) { row.push(val.trim()); val = ""; continue; }
+        if ((ch === "\n" || ch === "\r") && !inQuotes) {
+          if (ch === "\r" && next === "\n") i++;
+          row.push(val.trim());
+          if (row.some(c => c !== "")) rows.push(row);
+          row = []; val = ""; continue;
+        }
+        val += ch;
+      }
+      if (val.length || row.length) { row.push(val.trim()); rows.push(row); }
+      return rows;
+    }
+
+    function escapeHTML(str = "") {
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function populateFilters(items) {
+      const catSel = document.getElementById("categoryFilter");
+      const termSel = document.getElementById("termFilter");
+      const cats = [...new Set(items.map(x => x.category).filter(Boolean))];
+      const terms = [...new Set(items.map(x => x.term).filter(Boolean))];
+
+      cats.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = c; opt.textContent = c;
+        catSel.appendChild(opt);
+      });
+      terms.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t; opt.textContent = t;
+        termSel.appendChild(opt);
+      });
+    }
+
+    function render() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const cat = document.getElementById("categoryFilter").value;
+      const term = document.getElementById("termFilter").value;
+
+      const filtered = allReviews.filter(r => {
+        const matchText = !q ||
+          r.code.toLowerCase().includes(q) ||
+          r.name.toLowerCase().includes(q);
+        const matchCat = !cat || r.category === cat;
+        const matchTerm = !term || r.term === term;
+        return matchText && matchCat && matchTerm;
+      });
+
+      const container = document.getElementById("reviews");
+      const status = document.getElementById("status");
+      status.textContent = `แสดง ${filtered.length} จาก ${allReviews.length} รีวิว`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="card">ไม่พบรีวิวที่ตรงกับเงื่อนไข</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(r => `
+        <article class="card">
+          <div class="card-head">
+            <h2 class="course-title"><span class="code">${escapeHTML(r.code)}</span>${escapeHTML(r.name)}</h2>
+            <span class="time">${escapeHTML(r.timestamp)}</span>
+          </div>
+          <div class="tags">
+            ${r.category ? `<span class="tag">${escapeHTML(r.category)}</span>` : ""}
+            ${r.term ? `<span class="tag">${escapeHTML(r.term)}</span>` : ""}
+            ${r.mode ? `<span class="tag">${escapeHTML(r.mode)}</span>` : ""}
+          </div>
+          <div class="meta-grid">
+            <div><strong>การเช็คชื่อ:</strong> ${escapeHTML(r.attendance || "-")}</div>
+            <div><strong>งานกลุ่ม:</strong> ${escapeHTML(r.groupWork || "-")}</div>
+          </div>
+          <div class="pros-cons">
+            <div class="box"><strong>ข้อดีของวิชา</strong>${escapeHTML(r.pros || "-")}</div>
+            <div class="box"><strong>ข้อเสียของวิชา</strong>${escapeHTML(r.cons || "-")}</div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    fetch(CSV_URL)
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(text => {
+        const rows = parseCSV(text);
+        if (rows.length <= 1) {
+          document.getElementById("status").textContent = "ยังไม่มีข้อมูลรีวิวในชีต";
+          return;
+        }
+        allReviews = rows.slice(1).reverse().map(cols => ({
+          timestamp: cols[0] || "",
+          code: cols[1] || "",
+          name: cols[2] || "ไม่ระบุชื่อวิชา",
+          category: cols[3] || "",
+          term: cols[4] || "",
+          mode: cols[5] || "",
+          pros: cols[6] || "",
+          cons: cols[7] || "",
+          attendance: cols[8] || "",
+          groupWork: cols[9] || ""
+        }));
+        populateFilters(allReviews);
+        render();
+      })
+      .catch(err => {
+        console.error(err);
+        document.getElementById("status").textContent =
+          "โหลดข้อมูลไม่สำเร็จ — ตรวจว่าเผยแพร่ชีตเป็น .csv แล้วและลิงก์ถูกต้อง";
+      });
+
+    ["searchInput", "categoryFilter", "termFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+  </script>
+</body>
+</html>
