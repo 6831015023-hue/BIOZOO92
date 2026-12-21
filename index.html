@@ -184,6 +184,10 @@
             <div class="box"><strong>ข้อดีของวิชา</strong>${escapeHTML(r.pros || "-")}</div>
             <div class="box"><strong>ข้อเสียของวิชา</strong>${escapeHTML(r.cons || "-")}</div>
           </div>
+          ${r.extra ? `<div class="box" style="margin-top: 12px;"><strong>เพิ่มเติม</strong>${escapeHTML(r.extra)}</div>` : ""}
+          <div style="margin-top: 10px; font-size: 0.85rem; color: var(--muted); text-align: right;">
+          รีวิวโดย: <strong>${escapeHTML(r.reviewer || "ไม่ระบุตัวตน")}</strong>
+          </div>
         </article>
       `).join("");
     }
@@ -209,7 +213,9 @@
           pros: cols[6] || "",
           cons: cols[7] || "",
           attendance: cols[8] || "",
-          groupWork: cols[9] || ""
+          groupWork: cols[9] || "",
+          extra: cols[10] || "",
+          reviewer: cols[11] || ""
         }));
         populateFilters(allReviews);
         render();
